@@ -44,7 +44,8 @@ body { font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
 .delivery-opts { display: flex; gap: 18px; }
 .delivery-opts label { display: flex; align-items: center; gap: 5px; font-size: 14px; }
 .btn-row { display: flex; gap: 10px; justify-content: flex-end; margin-top: 16px; }
-.pay-qr { width: 210px; height: 210px; object-fit: contain; display: block; margin: 12px auto; background: #f5f5f5; border-radius: 10px; }
+.pay-qr { display: block; margin: 12px auto; width: 100%; max-width: 240px; height: auto; max-height: 320px; object-fit: contain; background: #f5f5f5; border-radius: 10px; -webkit-user-select: auto; user-select: auto; }
+.save-tip { text-align: center; font-size: 12.5px; line-height: 1.7; color: #b26a00; background: #fff7e8; border: 1px solid #ffe0a3; border-radius: 8px; padding: 8px 10px; margin: 10px auto 0; max-width: 300px; }
 .pay-tabs { display: flex; gap: 8px; justify-content: center; margin: 14px 0; }
 .pay-tab { padding: 9px 22px; border: 1px solid #ddd; border-radius: 22px; background: #fff; font-size: 14px; cursor: pointer; font-weight: 600; }
 .pay-tab.active { background: var(--primary); color: #fff; border-color: var(--primary); }
@@ -75,6 +76,7 @@ body { font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
 <div class="pay-tabs"><button id="tab-wx" class="pay-tab active" onclick="switchPay('wechat')">微信支付</button><button id="tab-ali" class="pay-tab" onclick="switchPay('alipay')">支付宝</button></div>
 <img id="pay-qr" class="pay-qr" src="" alt="收款码">
 <p class="pay-tip">请使用对应 App 扫码，支付金额 <b style="color:#ff3b30">¥<span id="pay-amount2"></span></b></p>
+<p class="save-tip" id="save-tip"></p>
 <div class="contact-line" id="contact-line" style="display:none">付款后加微信：<span class="wx" id="contact-wx"></span><button class="copy-btn" onclick="copyWx()">复制</button><br><span style="font-size:12px;color:#888">发付款截图给卖家确认</span></div>
 <div class="btn-row" style="justify-content:center"><button class="btn primary" onclick="closePay()">已完成支付</button></div>
 </div></div>
@@ -112,7 +114,7 @@ function openCheckout() { const items=document.getElementById('checkout-items');
 function closeCheckout(){document.getElementById('checkout-mask').classList.add('hidden');}
 function toggleDelivery(){const v=document.querySelector('input[name="delivery"]:checked').value; document.getElementById('address-field').style.display=v==='delivery'?'block':'none';}
 function submitOrder(){const name=document.getElementById('c-name').value.trim(); const phone=document.getElementById('c-phone').value.trim(); if(!name||!phone){alert('请填写收货人和联系方式');return;} const delivery=document.querySelector('input[name="delivery"]:checked').value; if(delivery==='delivery'&&!document.getElementById('c-address').value.trim()){alert('请填写送货地址');return;} const total=Object.entries(cart).reduce((s,e)=>{const p=PRODUCTS.find(x=>x.id===e[0]); return s+(p?p.price*e[1]:0);},0); closeCheckout(); document.getElementById('pay-amount').textContent=total.toFixed(2); document.getElementById('pay-amount2').textContent=total.toFixed(2); if(CONFIG.contactWx){document.getElementById('contact-line').style.display='block'; document.getElementById('contact-wx').textContent=CONFIG.contactWx;}else{document.getElementById('contact-line').style.display='none';} cart={}; render(); switchPay('wechat'); document.getElementById('pay-mask').classList.remove('hidden');}
-function switchPay(method){document.getElementById('tab-wx').classList.toggle('active',method==='wechat'); document.getElementById('tab-ali').classList.toggle('active',method==='alipay'); const qr=document.getElementById('pay-qr'); const src=method==='wechat'?CONFIG.payWechat:CONFIG.payAlipay; qr.src=src; qr.style.display='block';}
+function switchPay(method){document.getElementById('tab-wx').classList.toggle('active',method==='wechat'); document.getElementById('tab-ali').classList.toggle('active',method==='alipay'); const qr=document.getElementById('pay-qr'); const src=method==='wechat'?CONFIG.payWechat:CONFIG.payAlipay; qr.src=src; qr.style.display='block'; const tip=document.getElementById('save-tip'); if(tip){ tip.textContent = method==='wechat' ? '手机上可长按收款码保存到相册，再打开微信「扫一扫」→ 右上角「相册」，选择该图片完成付款。' : '手机上可长按收款码保存到相册，再打开支付宝「扫一扫」→ 右上角「相册」，选择该图片完成付款。'; } }
 function closePay(){document.getElementById('pay-mask').classList.add('hidden');}
 function copyWx(){if(!CONFIG.contactWx) return; if(navigator.clipboard){navigator.clipboard.writeText(CONFIG.contactWx);} alert('微信号已复制：'+CONFIG.contactWx);}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
