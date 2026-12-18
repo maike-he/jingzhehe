@@ -80,6 +80,7 @@ body { font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
 <div class="contact-line" id="contact-line" style="display:none">付款后加微信：<span class="wx" id="contact-wx"></span><button class="copy-btn" onclick="copyWx()">复制</button><br><span style="font-size:12px;color:#888">发付款截图给卖家确认</span></div>
 <div class="btn-row" style="justify-content:center"><button class="btn primary" onclick="closePay()">已完成支付</button></div>
 </div></div>
+<script src="config.js"></script>
 <script>
 const PRODUCTS = [
   { id: 'p1', name: '紫气50', price: 33, unit: '包', desc: '枸杞槟榔', image: 'ziqi50.jpg' },
@@ -113,8 +114,52 @@ function updateCartBar() { const bar=document.getElementById('cart-bar'); const 
 function openCheckout() { const items=document.getElementById('checkout-items'); items.innerHTML=''; let total=0; Object.entries(cart).forEach(([id,q])=>{const p=PRODUCTS.find(x=>x.id===id); if(!p) return; total+=p.price*q; items.innerHTML+='<div class="ci"><span>'+esc(p.name)+' × '+q+'</span><span>¥'+(p.price*q).toFixed(2)+'</span></div>';}); document.getElementById('checkout-total').textContent=total.toFixed(2); document.getElementById('checkout-mask').classList.remove('hidden'); }
 function closeCheckout(){document.getElementById('checkout-mask').classList.add('hidden');}
 function toggleDelivery(){const v=document.querySelector('input[name="delivery"]:checked').value; document.getElementById('address-field').style.display=v==='delivery'?'block':'none';}
-function submitOrder(){const name=document.getElementById('c-name').value.trim(); const phone=document.getElementById('c-phone').value.trim(); if(!name||!phone){alert('请填写收货人和联系方式');return;} const delivery=document.querySelector('input[name="delivery"]:checked').value; if(delivery==='delivery'&&!document.getElementById('c-address').value.trim()){alert('请填写送货地址');return;} const total=Object.entries(cart).reduce((s,e)=>{const p=PRODUCTS.find(x=>x.id===e[0]); return s+(p?p.price*e[1]:0);},0); closeCheckout(); document.getElementById('pay-amount').textContent=total.toFixed(2); document.getElementById('pay-amount2').textContent=total.toFixed(2); if(CONFIG.contactWx){document.getElementById('contact-line').style.display='block'; document.getElementById('contact-wx').textContent=CONFIG.contactWx;}else{document.getElementById('contact-line').style.display='none';} cart={}; render(); switchPay('wechat'); document.getElementById('pay-mask').classList.remove('hidden');}
+async function submitOrder(){
+  const name=document.getElementById('c-name').value.trim();
+  const phone=document.getElementById('c-phone').value.trim();
+  if(!name||!phone){alert('请填写收货人和联系方式');return;}
+  const delivery=document.querySelector('input[name="delivery"]:checked').value;
+  const address=document.getElementById('c-address').value.trim();
+  if(delivery==='delivery'&&!address){alert('请填写送货地址');return;}
+  const remark=document.getElementById('c-remark').value.trim();
+  const items=Object.entries(cart).map(([id,q])=>{const p=PRODUCTS.find(x=>x.id===id); return {name:p.name, price:p.price, qty:q, subtotal:p.price*q};});
+  const total=Object.entries(cart).reduce((s,e)=>{const p=PRODUCTS.find(x=>x.id===e[0]); return s+(p?p.price*e[1]:0);},0);
+
+  // 把订单发送到钉钉群机器人（钉钉里收到记录）
+  sendOrderToDingTalk({ name, phone, delivery, address, remark, items, total });
+
+  closeCheckout();
+  document.getElementById('pay-amount').textContent=total.toFixed(2);
+  document.getElementById('pay-amount2').textContent=total.toFixed(2);
+  if(CONFIG.contactWx){document.getElementById('contact-line').style.display='block'; document.getElementById('contact-wx').textContent=CONFIG.contactWx;}else{document.getElementById('contact-line').style.display='none';}
+  cart={}; render();
+  switchPay('wechat'); document.getElementById('pay-mask').classList.remove('hidden');
+}
 function switchPay(method){document.getElementById('tab-wx').classList.toggle('active',method==='wechat'); document.getElementById('tab-ali').classList.toggle('active',method==='alipay'); const qr=document.getElementById('pay-qr'); const src=method==='wechat'?CONFIG.payWechat:CONFIG.payAlipay; qr.src=src; qr.style.display='block'; const tip=document.getElementById('save-tip'); if(tip){ tip.textContent = method==='wechat' ? '手机上可长按收款码保存到相册，再打开微信「扫一扫」→ 右上角「相册」，选择该图片完成付款。' : '手机上可长按收款码保存到相册，再打开支付宝「扫一扫」→ 右上角「相册」，选择该图片完成付款。'; } }
+// 发送订单到钉钉群机器人
+function sendOrderToDingTalk(o){
+  const hook = window.DINGTALK_WEBHOOK;
+  if(!hook){ console.warn('未配置 DINGTALK_WEBHOOK，订单未发送到钉钉'); return; }
+  const kw = window.DINGTALK_KEYWORD || '订单';
+  const itemsText = o.items.map(it => it.name + ' ×' + it.qty).join('、');
+  const deliveryText = o.delivery === 'delivery' ? ('送货上门（' + (o.address||'') + '）') : '自提';
+  const content =
+    kw + '通知\n' +
+    '🛒 新订单来啦！\n' +
+    '收货人：' + o.name + '\n' +
+    '联系方式：' + o.phone + '\n' +
+    '配送：' + deliveryText + '\n' +
+    '商品：' + itemsText + '\n' +
+    '合计：¥' + o.total.toFixed(2) +
+    (o.remark ? ('\n备注：' + o.remark) : '');
+  fetch(hook, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ msgtype: 'text', text: { content: content } })
+  }).then(r => r.json()).then(res => {
+    if(res.errcode !== 0){ console.error('发送到钉钉失败', res); }
+  }).catch(e => { console.error('发送到钉钉异常', e); });
+}
 function closePay(){document.getElementById('pay-mask').classList.add('hidden');}
 function copyWx(){if(!CONFIG.contactWx) return; if(navigator.clipboard){navigator.clipboard.writeText(CONFIG.contactWx);} alert('微信号已复制：'+CONFIG.contactWx);}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
